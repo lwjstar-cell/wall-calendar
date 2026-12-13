@@ -1,0 +1,13 @@
+<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
+
+ <g>
+  <title>Layer 1</title>
+  <rect id="svg_1" fill="#ffffff" rx="112" height="512" width="512"/>
+  <rect id="svg_2" stroke-width="20" stroke="#1a1a1a" fill="none" rx="92" height="464" width="464" y="24" x="24"/>
+  <path id="svg_3" fill="#bf0000" d="m24,116q0,-92 92,-92l280,0q92,0 92,92l0,36l-464,0l0,-36z"/>
+  <line id="svg_4" stroke-width="14" stroke="#1a1a1a" y2="152" x2="488" y1="152" x1="24"/>
+  <text id="svg_5" fill="#ffffff" letter-spacing="2" font-weight="900" font-size="54" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" text-anchor="middle" y="109" x="256">옛날달력</text>
+  <text id="svg_6" fill="#111111" font-weight="900" font-size="190" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" text-anchor="middle" y="344" x="256">日</text>
+  <text style="cursor: move;" font-style="normal" id="svg_7" fill="#4b5563" letter-spacing="1" font-weight="bold" font-size="38" font-family="'Ibarra Real Nova'" text-anchor="middle" y="436" x="256">나의 벽걸이 달력</text>
+ </g>
+</svg>

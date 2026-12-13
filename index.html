@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>국민만세력 벽걸이 달력</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #eceae4;
+      --paper: #ffffff;
+      --ink: #111111;
+      --muted: #555555;
+      --border-heavy: #1a1a1a;
+      --border-light: #bdbdbd;
+      --sun: #e11d2a;
+      --sat: #0066cc;
+      --sel-ring: #111111;
+
+      /* 오행(五行) 색상 */
+      --wu-wood: #15803d;
+      --wu-fire: #dc2626;
+      --wu-earth: #b45309;
+      --wu-water: #111111;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 560px;
+      min-height: 100dvh;
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 10px 14px;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.08);
+    }
+
+    /* 벽걸이 달력 상단 3분할 헤더 */
+    .wall-header {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: stretch;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .mini-cal {
+      border: 1.5px solid var(--border-heavy);
+      border-radius: 6px;
+      padding: 4px 5px 5px;
+      background: #fff;
+      cursor: pointer;
+      height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .mini-cal:active {
+      background: #f3f4f6;
+    }
+
+    .mini-head {
+      text-align: center;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.1;
+      border-bottom: 1px solid #d4d4d4;
+      padding-bottom: 2px;
+      flex-shrink: 0;
+    }
+
+    .mini-head .mini-m {
+      color: var(--sun);
+      font-size: 12px;
+      margin-left: 2px;
+    }
+
+    .mini-dow {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 8px;
+      line-height: 1.15;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      text-align: center;
+      font-size: 8px;
+      line-height: 1.1;
+      font-weight: 700;
+      flex: 1;
+      align-items: center;
+    }
+
+    .m-sun { color: var(--sun); }
+    .m-sat { color: var(--sat); }
+
+    /* 중앙 메인 월 타이틀 */
+    .center-title-box {
+      text-align: center;
+      padding: 0 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .big-month-num {
+      font-size: 54px;
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -2px;
+      color: var(--ink);
+    }
+
+    .big-month-num.is-red-month {
+      color: var(--sun);
+    }
+
+    .jump-trigger {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      font-family: inherit;
+      margin-top: 3px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border-bottom: 1.5px dashed #888888;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+    }
+
+    .jump-trigger:hover,
+    .jump-trigger:active {
+      background: #f3f4f6;
+      border-bottom-style: solid;
+      border-bottom-color: var(--ink);
+    }
+
+    .nav-controls {
+      display: flex;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .nav-btn {
+      border: 1.2px solid var(--border-heavy);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 5px;
+      padding: 2px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .nav-btn:active {
+      background: #e5e5e5;
+    }
+
+    /* 연·월 점프 모달 & 수동 편집 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.42);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 340px;
+      background: #fff;
+      border: 2px solid var(--border-heavy);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 15px;
+      font-weight: 900;
+    }
+
+    .modal-close-btn {
+      border: 1px solid #ccc;
+      background: #f9fafb;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .year-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .year-step-btn {
+      border: 1.5px solid var(--border-heavy);
+      background: #fff;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .year-input {
+      width: 96px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 900;
+      padding: 5px 6px;
+      border: 1.5px solid var(--border-heavy);
+      border-radius: 7px;
+    }
+
+    .month-pick-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .month-pick-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      border-radius: 7px;
+      padding: 8px 4px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .month-pick-btn .m-sub {
+      display: block;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .month-pick-btn.active {
+      border-color: var(--border-heavy);
+      background: #111111;
+      color: #ffffff;
+    }
+
+    .month-pick-btn.active .m-sub {
+      color: #e5e7eb;
+    }
+
+    /* 수동 편집 폼 */
+    .edit-date-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .color-choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .color-choice-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      border-radius: 7px;
+      padding: 8px 4px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .color-choice-btn.c-red { color: var(--sun); }
+    .color-choice-btn.c-blue { color: var(--sat); }
+    .color-choice-btn.c-black { color: var(--ink); }
+
+    .color-choice-btn.active {
+      border-color: var(--border-heavy);
+      box-shadow: inset 0 0 0 1.5px var(--border-heavy);
+      background: #f8fafc;
+    }
+
+    .edit-text-input {
+      width: 100%;
+      border: 1.5px solid var(--border-heavy);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+
+    .edit-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .edit-save-btn {
+      flex: 1;
+      border: 1.5px solid var(--border-heavy);
+      background: #111111;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .edit-clear-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* 벽걸이 요일 바 */
+    .weekdays-bar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      border: 2px solid var(--border-heavy);
+      border-radius: 7px;
+      margin-bottom: 5px;
+      background: #fff;
+      overflow: hidden;
+    }
+
+    .w-col {
+      text-align: center;
+      padding: 4px 0 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .w-hanja {
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1.05;
+    }
+
+    .w-eng {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-top: 1px;
+    }
+
+    .w-col.sun { color: var(--sun); }
+    .w-col.sat { color: var(--sat); }
+
+    /* 메인 달력 바디 프레임 */
+    .calendar-frame {
+      border: 2px solid var(--border-heavy);
+      border-radius: 9px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: #fff;
+      min-height: 450px;
+    }
+
+    .cell {
+      min-height: 92px;
+      padding: 4px 3px 4px;
+      border-right: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      position: relative;
+      background: #fff;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .cell:nth-child(7n) {
+      border-right: none;
+    }
+
+    .cell.last-row {
+      border-bottom: none;
+    }
+
+    .cell.selected {
+      box-shadow: inset 0 0 0 2.5px var(--sel-ring);
+      z-index: 2;
+    }
+
+    /* 3초 길게 누르기 진행 표시 바 */
+    .longpress-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0%;
+      background: #111111;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .cell.pressing .longpress-bar {
+      width: 100%;
+      transition: width 3s linear;
+    }
+
+    /* 오늘 날짜 뒤 옅은 태극 문양 */
+    .taegeuk-bg {
+      position: absolute;
+      left: 50%;
+      top: 5px;
+      transform: translateX(-50%);
+      width: 48px;
+      height: 48px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.22;
+    }
+
+    /* 날짜 표기 글자 (1.5배 확대: 38px) */
+    .cell-date-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding-top: 1px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .day-num {
+      font-size: 38px;
+      font-weight: 900;
+      line-height: 0.98;
+      letter-spacing: -1.5px;
+      color: var(--ink);
+    }
+
+    .day-num.holiday-color {
+      color: var(--sun);
+    }
+
+    .day-num.sat-color {
+      color: var(--sat);
+    }
+
+    .day-num.black-color {
+      color: var(--ink);
+    }
+
+    .cell.other-month .day-num {
+      color: transparent;
+      -webkit-text-stroke: 1.2px #9ca3af;
+    }
+
+    .cell.other-month .cell-mid,
+    .cell.other-month .cell-footer {
+      opacity: 0.35;
+    }
+
+    .cell-mid {
+      text-align: center;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      min-height: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 2px 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .label-holiday {
+      color: var(--sun);
+    }
+
+    .label-sat-custom {
+      color: var(--sat);
+    }
+
+    .label-black-custom,
+    .label-observance,
+    .label-term {
+      color: #111111;
+    }
+
+    .cell-footer {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 2px;
+      padding: 0 1px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .lunar-same-size {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #222222;
+      line-height: 1.1;
+      letter-spacing: -0.3px;
+    }
+
+    .ganzhi-cell {
+      font-family: "Noto Serif KR", "Batang", "AppleMyungjo", serif;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: 0.2px;
+    }
+
+    /* 오행 색상 정의 */
+    .wu-wood { color: var(--wu-wood); }
+    .wu-fire { color: var(--wu-fire); }
+    .wu-earth { color: var(--wu-earth); }
+    .wu-water { color: var(--wu-water); }
+    .wu-metal {
+      color: #ffffff;
+      -webkit-text-stroke: 0.85px #111111;
+      paint-order: stroke fill;
+      text-shadow:
+        -0.6px -0.6px 0 #111111,
+         0.6px -0.6px 0 #111111,
+        -0.6px  0.6px 0 #111111,
+         0.6px  0.6px 0 #111111;
+    }
+
+    /* 하단 당일 세부 통합 창 */
+    .detail-panel {
+      margin-top: 10px;
+      border: 2px solid var(--border-heavy);
+      border-radius: 9px;
+      background: #faf9f6;
+      padding: 11px 12px;
+    }
+
+    .detail-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 9px;
+    }
+
+    .detail-date {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: -0.4px;
+      color: var(--ink);
+    }
+
+    .detail-holiday {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--sun);
+    }
+
+    .detail-holiday.sat-tone {
+      color: var(--sat);
+    }
+
+    .detail-holiday.black-tone {
+      color: var(--ink);
+    }
+
+    .pillars-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+
+    .pillar-box {
+      background: #fff;
+      border: 1.5px solid #d1d5db;
+      border-radius: 8px;
+      padding: 9px 4px;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pillar-hanja {
+      font-family: "Noto Serif KR", "Batang", "AppleMyungjo", serif;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      line-height: 1.1;
+    }
+
+    .pillar-hanja .wu-metal {
+      -webkit-text-stroke: 1.15px #111111;
+    }
+
+    .detail-meta {
+      font-size: 11.5px;
+      line-height: 1.45;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      padding: 6px 9px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="wall-header">
+      <div class="mini-cal" id="prevMiniCal" title="이전 달로 이동"></div>
+
+      <div class="center-title-box">
+        <div class="big-month-num" id="bigMonthNum">12</div>
+        <button type="button" class="jump-trigger" id="jumpTrigger" title="연도·월 선택">
+          <span id="yearText">2026</span>
+          <span id="engMonthText">DECEMBER</span>
+        </button>
+        <div class="nav-controls">
+          <button class="nav-btn" id="todayBtn">오늘</button>
+        </div>
+      </div>
+
+      <div class="mini-cal" id="nextMiniCal" title="다음 달로 이동"></div>
+    </header>
+
+    <div class="weekdays-bar">
+      <div class="w-col sun"><span class="w-hanja">日</span><span class="w-eng">SUN</span></div>
+      <div class="w-col"><span class="w-hanja">月</span><span class="w-eng">MON</span></div>
+      <div class="w-col"><span class="w-hanja">火</span><span class="w-eng">TUE</span></div>
+      <div class="w-col"><span class="w-hanja">水</span><span class="w-eng">WED</span></div>
+      <div class="w-col"><span class="w-hanja">木</span><span class="w-eng">THU</span></div>
+      <div class="w-col"><span class="w-hanja">金</span><span class="w-eng">FRI</span></div>
+      <div class="w-col sat"><span class="w-hanja">土</span><span class="w-eng">SAT</span></div>
+    </div>
+
+    <main class="calendar-frame" id="calendarGrid"></main>
+
+    <section class="detail-panel" id="detailPanel"></section>
+  </div>
+
+  <!-- 연도·월 점프 모달 -->
+  <div class="modal-backdrop" id="jumpBackdrop" role="dialog" aria-modal="true" aria-label="연도 및 월 선택">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>연도 · 월 이동</span>
+        <button type="button" class="modal-close-btn" id="jumpCloseBtn">닫기</button>
+      </div>
+      <div class="year-stepper">
+        <button type="button" class="year-step-btn" id="yearPrev10">-10년</button>
+        <button type="button" class="year-step-btn" id="yearPrev1">-1년</button>
+        <input class="year-input" id="jumpYearInput" type="number" min="1900" max="2100" />
+        <button type="button" class="year-step-btn" id="yearNext1">+1년</button>
+        <button type="button" class="year-step-btn" id="yearNext10">+10년</button>
+      </div>
+      <div class="month-pick-grid" id="monthPickGrid"></div>
+    </div>
+  </div>
+
+  <!-- 날짜 3초 길게 누르기 수동 편집 모달 -->
+  <div class="modal-backdrop" id="editBackdrop" role="dialog" aria-modal="true" aria-label="날짜 수동 편집">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>날짜 표기 편집</span>
+        <button type="button" class="modal-close-btn" id="editCloseBtn">닫기</button>
+      </div>
+      <div class="edit-date-label" id="editTargetDate"></div>
+
+      <div class="color-choices" id="colorChoices">
+        <button type="button" class="color-choice-btn c-red" data-color="red">빨강</button>
+        <button type="button" class="color-choice-btn c-blue" data-color="blue">파랑</button>
+        <button type="button" class="color-choice-btn c-black" data-color="black">검정</button>
+      </div>
+
+      <input
+        type="text"
+        class="edit-text-input"
+        id="editTextInput"
+        placeholder="공휴일·특정일 이름 입력 (비우면 삭제)"
+        maxlength="24"
+      />
+
+      <div class="edit-actions">
+        <button type="button" class="edit-save-btn" id="editSaveBtn">적용</button>
+        <button type="button" class="edit-clear-btn" id="editClearBtn">원래대로</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+    const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+    const ENG_MONTHS = [
+      "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+      "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
+    ];
+
+    const WU_XING = {
+      "甲": "wood", "乙": "wood", "寅": "wood", "卯": "wood",
+      "丙": "fire", "丁": "fire", "巳": "fire", "午": "fire",
+      "戊": "earth", "己": "earth", "辰": "earth", "戌": "earth", "丑": "earth", "未": "earth",
+      "庚": "metal", "辛": "metal", "申": "metal", "酉": "metal",
+      "壬": "water", "癸": "water", "子": "water", "亥": "water"
+    };
+
+    const ALL_TERMS = [
+      { deg: 285, name: "小寒", approxMonth: 1,  branchIdx: 1 },
+      { deg: 300, name: "大寒", approxMonth: 1 },
+      { deg: 315, name: "立春", approxMonth: 2,  branchIdx: 2 },
+      { deg: 330, name: "雨水", approxMonth: 2 },
+      { deg: 345, name: "驚蟄", approxMonth: 3,  branchIdx: 3 },
+      { deg: 0,   name: "春分", approxMonth: 3 },
+      { deg: 15,  name: "淸明", approxMonth: 4,  branchIdx: 4 },
+      { deg: 30,  name: "穀雨", approxMonth: 4 },
+      { deg: 45,  name: "立夏", approxMonth: 5,  branchIdx: 5 },
+      { deg: 60,  name: "小滿", approxMonth: 5 },
+      { deg: 75,  name: "芒種", approxMonth: 6,  branchIdx: 6 },
+      { deg: 90,  name: "夏至", approxMonth: 6 },
+      { deg: 105, name: "小暑", approxMonth: 7,  branchIdx: 7 },
+      { deg: 120, name: "大暑", approxMonth: 7 },
+      { deg: 135, name: "立秋", approxMonth: 8,  branchIdx: 8 },
+      { deg: 150, name: "處暑", approxMonth: 8 },
+      { deg: 165, name: "白露", approxMonth: 9,  branchIdx: 9 },
+      { deg: 180, name: "秋分", approxMonth: 9 },
+      { deg: 195, name: "寒露", approxMonth: 10, branchIdx: 10 },
+      { deg: 210, name: "霜降", approxMonth: 10 },
+      { deg: 225, name: "立冬", approxMonth: 11, branchIdx: 11 },
+      { deg: 240, name: "小雪", approxMonth: 11 },
+      { deg: 255, name: "大雪", approxMonth: 12, branchIdx: 0 },
+      { deg: 270, name: "冬至", approxMonth: 12 }
+    ];
+
+    // 법정 공휴일(양력 고정 + 2026년 시행 노동절·제헌절 포함)
+    const FIXED_HOLIDAYS = {
+      "01-01": "신정",
+      "03-01": "삼일절",
+      "05-01": "노동절",
+      "05-05": "어린이날",
+      "06-06": "현충일",
+      "07-17": "제헌절",
+      "08-15": "광복절",
+      "10-03": "개천절",
+      "10-09": "한글날",
+      "12-25": "기독탄신일"
+    };
+
+    // 고정 양력 특정일(공휴일이 아닌 주요 법정기념일·날)
+    const FIXED_OBSERVANCES = {
+      "02-28": "2·28기념일",
+      "04-03": "4·3추념일",
+      "04-05": "식목일",
+      "04-19": "4·19혁명일",
+      "04-20": "장애인의날",
+      "04-21": "과학의날",
+      "05-08": "어버이날",
+      "05-15": "스승의날",
+      "05-18": "5·18기념일",
+      "05-21": "부부의날",
+      "05-31": "바다의날",
+      "06-05": "환경의날",
+      "06-25": "6·25전쟁일",
+      "10-01": "국군의날",
+      "10-02": "노인의날",
+      "10-21": "경찰의날",
+      "11-03": "학생독립운동일",
+      "11-11": "농업인의날"
+    };
+
+    // '몇 번째 ~요일' 특정일 계산
+    function getNthWeekdayOfMonth(y, m, weekday, nth) {
+      if (nth > 0) {
+        const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+        const day = 1 + ((weekday - firstDow + 7) % 7) + (nth - 1) * 7;
+        const maxDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        return day <= maxDay ? day : null;
+      } else {
+        // nth === -1: 마지막 해당 요일
+        const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const lastDow = new Date(Date.UTC(y, m - 1, lastDay)).getUTCDay();
+        const offset = (lastDow - weekday + 7) % 7;
+        return lastDay - offset;
+      }
+    }
+
+    function getFloatingObservance(y, m, d) {
+      const rules = [
+        { m: 3,  weekday: 3, nth: 3,  name: "상공의날" },
+        { m: 3,  weekday: 5, nth: 4,  name: "서해수호의날" },
+        { m: 4,  weekday: 5, nth: 1,  name: "예비군의날" },
+        { m: 5,  weekday: 1, nth: 3,  name: "성년의날" },
+        { m: 10, weekday: 6, nth: 3,  name: "문화의날" },
+        { m: 10, weekday: 2, nth: -1, name: "금융의날" }
+      ];
+      for (const r of rules) {
+        if (r.m === m && getNthWeekdayOfMonth(y, m, r.weekday, r.nth) === d) {
+          return r.name;
+        }
+      }
+      return null;
+    }
+
+    const OVERRIDE_HOLIDAYS = {
+      "2025-06-03": "제21대 대통령 선거일",
+      "2026-06-03": "전국동시지방선거"
+    };
+
+    const CUSTOM_STORAGE_KEY = "wall_calendar_custom_days_v1";
+    let customDays = {};
+    try {
+      const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+      if (raw) customDays = JSON.parse(raw) || {};
+    } catch (_) {
+      customDays = {};
+    }
+
+    function saveCustomDays() {
+      try {
+        localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customDays));
+      } catch (_) {}
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function fmtYMD(y, m, d) {
+      return `${y}-${pad2(m)}-${pad2(d)}`;
+    }
+
+    function addDaysYMD(y, m, d, deltaDays) {
+      const dt = new Date(Date.UTC(y, m - 1, d) + deltaDays * 86400000);
+      return {
+        y: dt.getUTCFullYear(),
+        m: dt.getUTCMonth() + 1,
+        d: dt.getUTCDate()
+      };
+    }
+
+    let lunarFormatter = null;
+    try {
+      lunarFormatter = new Intl.DateTimeFormat("ko-KR-u-ca-chinese", {
+        month: "long",
+        day: "numeric"
+      });
+    } catch (_) {
+      lunarFormatter = null;
+    }
+
+    function getLunarInfo(y, m, d) {
+      try {
+        if (!lunarFormatter) throw new Error("no formatter");
+        const date = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        const parts = lunarFormatter.formatToParts(date);
+        let monthStr = "";
+        let dayStr = "";
+        for (const p of parts) {
+          if (p.type === "month") monthStr = p.value;
+          else if (p.type === "day") dayStr = p.value;
+        }
+        const isLeap = monthStr.includes("윤");
+        const mNum = parseInt(monthStr.replace(/[^\d]/g, ""), 10) || 1;
+        const dNum = parseInt(dayStr.replace(/[^\d]/g, ""), 10) || 1;
+        return {
+          shortLabel: `${isLeap ? "윤" : ""}${mNum}.${dNum}`,
+          fullLabel: `음력 ${isLeap ? "윤" : ""}${mNum}월 ${dNum}일`,
+          mNum,
+          dNum,
+          isLeap
+        };
+      } catch (_) {
+        return { shortLabel: "", fullLabel: "", mNum: 1, dNum: 1, isLeap: false };
+      }
+    }
+
+    const holidayYearCache = new Map();
+    function getYearHolidayMap(year) {
+      if (holidayYearCache.has(year)) return holidayYearCache.get(year);
+
+      const map = new Map();
+      const setLabel = (ymd, label) => {
+        if (!map.has(ymd)) map.set(ymd, label);
+        else if (!map.get(ymd).includes(label)) {
+          map.set(ymd, `${map.get(ymd)}·${label}`);
+        }
+      };
+
+      for (const [mmdd, name] of Object.entries(FIXED_HOLIDAYS)) {
+        setLabel(`${year}-${mmdd}`, name);
+      }
+
+      const startScan = new Date(Date.UTC(year, 0, 1, 12, 0, 0));
+      const endScan = new Date(Date.UTC(year + 1, 0, 20, 12, 0, 0));
+
+      for (let t = startScan.getTime(); t <= endScan.getTime(); t += 86400000) {
+        const dt = new Date(t);
+        const cy = dt.getUTCFullYear();
+        const cm = dt.getUTCMonth() + 1;
+        const cd = dt.getUTCDate();
+        const lun = getLunarInfo(cy, cm, cd);
+        if (lun.isLeap) continue;
+
+        if (cy === year && lun.mNum === 1 && lun.dNum === 1) {
+          const prev = addDaysYMD(cy, cm, cd, -1);
+          const next = addDaysYMD(cy, cm, cd, 1);
+          setLabel(fmtYMD(prev.y, prev.m, prev.d), "설날 연휴");
+          setLabel(fmtYMD(cy, cm, cd), "설날");
+          setLabel(fmtYMD(next.y, next.m, next.d), "설날 연휴");
+        }
+
+        if (cy === year && lun.mNum === 4 && lun.dNum === 8) {
+          setLabel(fmtYMD(cy, cm, cd), "부처님오신날");
+        }
+
+        if (cy === year && lun.mNum === 8 && lun.dNum === 15) {
+          const prev = addDaysYMD(cy, cm, cd, -1);
+          const next = addDaysYMD(cy, cm, cd, 1);
+          setLabel(fmtYMD(prev.y, prev.m, prev.d), "추석 연휴");
+          setLabel(fmtYMD(cy, cm, cd), "추석");
+          setLabel(fmtYMD(next.y, next.m, next.d), "추석 연휴");
+        }
+      }
+
+      for (const [ymd, label] of Object.entries(OVERRIDE_HOLIDAYS)) {
+        if (ymd.startsWith(`${year}-`)) {
+          map.set(ymd, label);
+        }
+      }
+
+      const isHolidayOn = (yy, mm, dd) => {
+        const dt = new Date(Date.UTC(yy, mm - 1, dd));
+        const dow = dt.getUTCDay();
+        if (dow === 0) return true;
+        return map.has(fmtYMD(yy, mm, dd));
+      };
+
+      const entries = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      for (const [ymd, label] of entries) {
+        if (!ymd.startsWith(`${year}-`)) continue;
+        if (label.includes("신정") || label.includes("현충일") || label.includes("선거")) continue;
+
+        const [yy, mm, dd] = ymd.split("-").map(Number);
+        const dow = new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay();
+        const isSeolOrChuseok = label.includes("설날") || label.includes("추석");
+
+        const needsSub = isSeolOrChuseok ? (dow === 0) : (dow === 0 || dow === 6);
+        if (!needsSub) continue;
+
+        let cursor = { y: yy, m: mm, d: dd };
+        for (let step = 0; step < 15; step++) {
+          cursor = addDaysYMD(cursor.y, cursor.m, cursor.d, 1);
+          const cDow = new Date(Date.UTC(cursor.y, cursor.m - 1, cursor.d)).getUTCDay();
+          if (cDow !== 0 && !isHolidayOn(cursor.y, cursor.m, cursor.d)) {
+            setLabel(fmtYMD(cursor.y, cursor.m, cursor.d), "대체공휴일");
+            break;
+          }
+        }
+      }
+
+      holidayYearCache.set(year, map);
+      return map;
+    }
+
+    function getAutoHolidayName(y, m, d) {
+      const mMap = getYearHolidayMap(y);
+      return mMap.get(fmtYMD(y, m, d)) || null;
+    }
+
+    function getAutoObservanceName(y, m, d) {
+      const mmdd = `${pad2(m)}-${pad2(d)}`;
+      if (FIXED_OBSERVANCES[mmdd]) return FIXED_OBSERVANCES[mmdd];
+      return getFloatingObservance(y, m, d);
+    }
+
+    // 수동 텍스트가 있으면 최우선, 그 다음 공휴일, 그 다음 특정일
+    function getEffectiveHolidayName(y, m, d) {
+      const ymd = fmtYMD(y, m, d);
+      const custom = customDays[ymd];
+      if (custom && typeof custom.text === "string" && custom.text.trim() !== "") {
+        return { text: custom.text.trim(), isCustomText: true, isHoliday: Boolean(getAutoHolidayName(y, m, d) || custom.color === "red") };
+      }
+      const hol = getAutoHolidayName(y, m, d);
+      if (hol) {
+        return { text: hol, isCustomText: false, isHoliday: true };
+      }
+      const obs = getAutoObservanceName(y, m, d);
+      if (obs) {
+        return { text: obs, isCustomText: false, isHoliday: false };
+      }
+      return null;
+    }
+
+    function solarLongitudeDeg(dateUtc) {
+      const jd = dateUtc.getTime() / 86400000 + 2440587.5;
+      const T = (jd - 2451545.0) / 36525.0;
+      const L0 = (280.46646 + 36000.76983 * T + 0.0003032 * T * T) % 360;
+      const M = (357.52911 + 35999.05029 * T - 0.0001537 * T * T) % 360;
+      const Mrad = M * Math.PI / 180;
+      const C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(Mrad)
+              + (0.019993 - 0.000101 * T) * Math.sin(2 * Mrad)
+              + 0.000289 * Math.sin(3 * Mrad);
+      const trueLon = L0 + C;
+      const omega = (125.04 - 1934.136 * T) * Math.PI / 180;
+      const apparentLon = trueLon - 0.00569 - 0.00478 * Math.sin(omega);
+      return ((apparentLon % 360) + 360) % 360;
+    }
+
+    function findSolarTermUtc(year, termObj) {
+      const base = Date.UTC(year, termObj.approxMonth - 1, 1, 0, 0, 0);
+      let start = new Date(base - 5 * 86400000);
+      let end = new Date(base + 28 * 86400000);
+
+      const diffAngle = (curDeg, goalDeg) => ((curDeg - goalDeg + 540) % 360 - 180);
+
+      for (let i = 0; i < 45; i++) {
+        const mid = new Date((start.getTime() + end.getTime()) / 2);
+        const cur = solarLongitudeDeg(mid);
+        if (diffAngle(cur, termObj.deg) < 0) start = mid;
+        else end = mid;
+      }
+      return new Date((start.getTime() + end.getTime()) / 2);
+    }
+
+    const termCache = new Map();
+    function getYearTermsKST(year) {
+      if (termCache.has(year)) return termCache.get(year);
+      const list = ALL_TERMS.map((t) => {
+        const utc = findSolarTermUtc(year, t);
+        const kst = new Date(utc.getTime() + 9 * 3600 * 1000);
+        return {
+          ...t,
+          kstY: kst.getUTCFullYear(),
+          kstM: kst.getUTCMonth() + 1,
+          kstD: kst.getUTCDate(),
+          kstH: kst.getUTCHours(),
+          kstMin: kst.getUTCMinutes()
+        };
+      });
+      termCache.set(year, list);
+      return list;
+    }
+
+    function getDayGanzhi(y, m, d) {
+      const utcMidnight = Date.UTC(y, m - 1, d);
+      const baseMidnight = Date.UTC(1900, 0, 1);
+      const diffDays = Math.floor((utcMidnight - baseMidnight) / 86400000);
+      const stemIdx = (((0 + diffDays) % 10) + 10) % 10;
+      const branchIdx = (((10 + diffDays) % 12) + 12) % 12;
+      return STEMS[stemIdx] + BRANCHES[branchIdx];
+    }
+
+    function getYearGanzhi(y, m, d) {
+      const lichun = getYearTermsKST(y).find((t) => t.deg === 315);
+      const targetTime = Date.UTC(y, m - 1, d, 23, 59, 59);
+      const lichunTime = Date.UTC(lichun.kstY, lichun.kstM - 1, lichun.kstD, lichun.kstH, lichun.kstMin);
+      const effectiveYear = targetTime < lichunTime ? y - 1 : y;
+      const offset = effectiveYear - 1984;
+      const stemIdx = ((offset % 10) + 10) % 10;
+      const branchIdx = ((offset % 12) + 12) % 12;
+      return {
+        ganzhi: STEMS[stemIdx] + BRANCHES[branchIdx],
+        stemIdx
+      };
+    }
+
+    function getMonthGanzhi(y, m, d) {
+      const candidates = [
+        ...getYearTermsKST(y - 1).filter((t) => t.branchIdx !== undefined),
+        ...getYearTermsKST(y).filter((t) => t.branchIdx !== undefined),
+        ...getYearTermsKST(y + 1).filter((t) => t.branchIdx !== undefined)
+      ].map((t) => ({
+        ...t,
+        ts: Date.UTC(t.kstY, t.kstM - 1, t.kstD, t.kstH, t.kstMin)
+      })).sort((a, b) => a.ts - b.ts);
+
+      const dayEndTs = Date.UTC(y, m - 1, d, 23, 59, 59);
+      let activeJie = candidates[0];
+      for (const c of candidates) {
+        if (c.ts <= dayEndTs) activeJie = c;
+        else break;
+      }
+
+      const monthBranchIdx = activeJie.branchIdx;
+      const monthOffset = (monthBranchIdx - 2 + 12) % 12;
+      const activeYearInfo = getYearGanzhi(activeJie.kstY, activeJie.kstM, activeJie.kstD);
+      const yinMonthStemStart = ((activeYearInfo.stemIdx % 5) * 2 + 2) % 10;
+      const monthStemIdx = (yinMonthStemStart + monthOffset) % 10;
+
+      return STEMS[monthStemIdx] + BRANCHES[monthBranchIdx];
+    }
+
+    function getTermOnDate(y, m, d) {
+      return getYearTermsKST(y).find((t) => t.kstY === y && t.kstM === m && t.kstD === d) || null;
+    }
+
+    function renderColoredGanzhi(ganzhiStr) {
+      return [...ganzhiStr].map((ch) => {
+        const wu = WU_XING[ch] || "earth";
+        return `<span class="wu-${wu}">${ch}</span>`;
+      }).join("");
+    }
+
+    function renderTaegeukBg(tone) {
+      const palette = {
+        red: {
+          yang: "#e11d2a",
+          yin:  "#991b1b",
+          rim:  "#dc2626",
+          div:  "#fff1f2"
+        },
+        blue: {
+          yang: "#2563eb",
+          yin:  "#1e3a8a",
+          rim:  "#1d4ed8",
+          div:  "#eff6ff"
+        },
+        mono: {
+          yang: "#6b7280",
+          yin:  "#1f2937",
+          rim:  "#374151",
+          div:  "#ffffff"
+        }
+      }[tone] || {
+        yang: "#6b7280",
+        yin: "#1f2937",
+        rim: "#374151",
+        div: "#ffffff"
+      };
+
+      const sCurve = "M 6 75.4 A 25.4 25.4 0 0 1 50 50 A 25.4 25.4 0 0 0 94 24.6";
+      const yangFill = "M 6 75.4 A 44 44 0 0 1 94 24.6 A 25.4 25.4 0 0 1 50 50 A 25.4 25.4 0 0 0 6 75.4 Z";
+      const yinFill  = "M 94 24.6 A 44 44 0 0 1 6 75.4 A 25.4 25.4 0 0 1 50 50 A 25.4 25.4 0 0 0 94 24.6 Z";
+
+      return `
+        <svg class="taegeuk-bg" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="${yangFill}" fill="${palette.yang}" />
+          <path d="${yinFill}" fill="${palette.yin}" />
+          <path d="${sCurve}" fill="none" stroke="${palette.div}" stroke-width="3.2" stroke-linecap="round" />
+          <circle cx="50" cy="50" r="44" fill="none" stroke="${palette.rim}" stroke-width="4" />
+        </svg>
+      `;
+    }
+
+    function renderMiniCalendar(containerId, y, m) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const firstDow = new Date(y, m - 1, 1).getDay();
+      const daysInM = new Date(y, m, 0).getDate();
+
+      const dowHtml = `
+        <div class="mini-dow">
+          <span class="m-sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="m-sat">土</span>
+        </div>
+      `;
+
+      let cellsHtml = "";
+      for (let i = 0; i < 42; i++) {
+        const dayNum = i - firstDow + 1;
+        if (dayNum < 1 || dayNum > daysInM) {
+          cellsHtml += `<span></span>`;
+        } else {
+          const dow = i % 7;
+          const eff = getEffectiveHolidayName(y, m, dayNum);
+          const customColor = customDays[fmtYMD(y, m, dayNum)]?.color;
+          let cls = "";
+          if (customColor === "red" || eff?.isHoliday || dow === 0) cls = "m-sun";
+          else if (customColor === "blue" || (customColor !== "black" && dow === 6)) cls = "m-sat";
+          cellsHtml += `<span class="${cls}">${dayNum}</span>`;
+        }
+      }
+
+      el.innerHTML = `
+        <div class="mini-head">${y} <span class="mini-m">${m}</span></div>
+        ${dowHtml}
+        <div class="mini-grid">${cellsHtml}</div>
+      `;
+    }
+
+    const now = new Date();
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth() + 1;
+    let selectedYMD = fmtYMD(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    let pickerYear = viewYear;
+
+    let longPressTimer = null;
+    let longPressTriggered = false;
+    let pressingCellEl = null;
+
+    function cancelLongPress() {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      if (pressingCellEl) {
+        pressingCellEl.classList.remove("pressing");
+        pressingCellEl = null;
+      }
+    }
+
+    function renderCalendar() {
+      try {
+        cancelLongPress();
+        const todayYMD = fmtYMD(now.getFullYear(), now.getMonth() + 1, now.getDate());
+
+        const bigMonthEl = document.getElementById("bigMonthNum");
+        bigMonthEl.textContent = viewMonth;
+        bigMonthEl.className = "big-month-num" + (viewMonth === 1 ? " is-red-month" : "");
+        document.getElementById("yearText").textContent = viewYear;
+        document.getElementById("engMonthText").textContent = ENG_MONTHS[viewMonth - 1];
+
+        const prevY = viewMonth === 1 ? viewYear - 1 : viewYear;
+        const prevM = viewMonth === 1 ? 12 : viewMonth - 1;
+        const nextY = viewMonth === 12 ? viewYear + 1 : viewYear;
+        const nextM = viewMonth === 12 ? 1 : viewMonth + 1;
+        renderMiniCalendar("prevMiniCal", prevY, prevM);
+        renderMiniCalendar("nextMiniCal", nextY, nextM);
+
+        const firstDay = new Date(viewYear, viewMonth - 1, 1);
+        const startDow = firstDay.getDay();
+        const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+        const prevMonthDays = new Date(viewYear, viewMonth - 1, 0).getDate();
+        const totalCells = startDow + daysInMonth > 35 ? 42 : 35;
+
+        const grid = document.getElementById("calendarGrid");
+        grid.innerHTML = "";
+
+        for (let i = 0; i < totalCells; i++) {
+          let y = viewYear;
+          let m = viewMonth;
+          let d;
+          let isOtherMonth = false;
+
+          if (i < startDow) {
+            d = prevMonthDays - startDow + i + 1;
+            m = viewMonth - 1;
+            if (m < 1) { m = 12; y = viewYear - 1; }
+            isOtherMonth = true;
+          } else if (i >= startDow + daysInMonth) {
+            d = i - (startDow + daysInMonth) + 1;
+            m = viewMonth + 1;
+            if (m > 12) { m = 1; y = viewYear + 1; }
+            isOtherMonth = true;
+          } else {
+            d = i - startDow + 1;
+          }
+
+          const ymd = fmtYMD(y, m, d);
+          const dow = i % 7;
+          const custom = customDays[ymd] || null;
+          const eff = getEffectiveHolidayName(y, m, d);
+          const term = getTermOnDate(y, m, d);
+          const lunar = getLunarInfo(y, m, d);
+          const dayGz = getDayGanzhi(y, m, d);
+          const isToday = ymd === todayYMD;
+
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if (i >= totalCells - 7) cell.classList.add("last-row");
+          if (isOtherMonth) cell.classList.add("other-month");
+          if (ymd === selectedYMD) cell.classList.add("selected");
+
+          let activeColor = "black";
+          if (custom && custom.color) {
+            activeColor = custom.color;
+          } else if (eff?.isHoliday || dow === 0) {
+            activeColor = "red";
+          } else if (dow === 6) {
+            activeColor = "blue";
+          }
+
+          let dayNumClass = "day-num";
+          let tone = "mono";
+          if (!isOtherMonth) {
+            if (activeColor === "red") {
+              dayNumClass += " holiday-color";
+              tone = "red";
+            } else if (activeColor === "blue") {
+              dayNumClass += " sat-color";
+              tone = "blue";
+            } else {
+              dayNumClass += " black-color";
+              tone = "mono";
+            }
+          }
+
+          let midHtml = `<div class="cell-mid"></div>`;
+          if (eff) {
+            let labelColorClass = "label-observance";
+            if (eff.isCustomText) {
+              labelColorClass =
+                activeColor === "blue" ? "label-sat-custom" :
+                activeColor === "black" ? "label-black-custom" :
+                "label-holiday";
+            } else if (eff.isHoliday) {
+              labelColorClass = "label-holiday";
+            }
+            midHtml = `<div class="cell-mid ${labelColorClass}">${eff.text}</div>`;
+          } else if (term) {
+            midHtml = `<div class="cell-mid label-term">${term.name}</div>`;
+          }
+
+          const taegeukHtml = isToday && !isOtherMonth ? renderTaegeukBg(tone) : "";
+
+          cell.innerHTML = `
+            ${taegeukHtml}
+            <div class="cell-date-wrap">
+              <span class="${dayNumClass}">${d}</span>
+            </div>
+            ${midHtml}
+            <div class="cell-footer">
+              <span class="lunar-same-size">${lunar.shortLabel}</span>
+              <span class="ganzhi-cell">${renderColoredGanzhi(dayGz)}</span>
+            </div>
+            <div class="longpress-bar"></div>
+          `;
+
+          const startPress = () => {
+            cancelLongPress();
+            longPressTriggered = false;
+            pressingCellEl = cell;
+            cell.classList.add("pressing");
+            longPressTimer = setTimeout(() => {
+              longPressTriggered = true;
+              cancelLongPress();
+              selectedYMD = ymd;
+              if (isOtherMonth) {
+                viewYear = y;
+                viewMonth = m;
+              }
+              renderCalendar();
+              openEditModal(y, m, d, activeColor, eff?.text || "");
+            }, 3000);
+          };
+
+          cell.addEventListener("pointerdown", (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            startPress();
+          });
+          cell.addEventListener("pointerup", cancelLongPress);
+          cell.addEventListener("pointerleave", cancelLongPress);
+          cell.addEventListener("pointercancel", cancelLongPress);
+          cell.addEventListener("contextmenu", (e) => e.preventDefault());
+
+          cell.addEventListener("click", () => {
+            if (longPressTriggered) {
+              longPressTriggered = false;
+              return;
+            }
+            selectedYMD = ymd;
+            if (isOtherMonth) {
+              viewYear = y;
+              viewMonth = m;
+            }
+            renderCalendar();
+          });
+
+          grid.appendChild(cell);
+        }
+
+        renderDetailPanel();
+      } catch (err) {
+        document.getElementById("detailPanel").innerHTML =
+          `<div style="color:#c62828;font-weight:700;">렌더링 오류: ${err.message}</div>`;
+      }
+    }
+
+    function renderDetailPanel() {
+      const [y, m, d] = selectedYMD.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dowNames = ["일", "월", "화", "수", "목", "금", "토"];
+      const eff = getEffectiveHolidayName(y, m, d);
+      const customColor = customDays[selectedYMD]?.color;
+      const lunar = getLunarInfo(y, m, d);
+      const yearInfo = getYearGanzhi(y, m, d);
+      const monthGz = getMonthGanzhi(y, m, d);
+      const dayGz = getDayGanzhi(y, m, d);
+
+      const monthTerms = getYearTermsKST(y)
+        .filter((t) => t.kstM === m)
+        .sort((a, b) => a.kstD - b.kstD)
+        .map((t) => `${t.name} ${pad2(t.kstD)}일 ${pad2(t.kstH)}:${pad2(t.kstMin)}`);
+
+      let badgeColorClass = "detail-holiday";
+      if (eff?.isCustomText) {
+        badgeColorClass =
+          customColor === "blue" ? "detail-holiday sat-tone" :
+          customColor === "black" ? "detail-holiday black-tone" :
+          "detail-holiday";
+      } else if (!eff?.isHoliday) {
+        badgeColorClass = "detail-holiday black-tone";
+      }
+
+      const panel = document.getElementById("detailPanel");
+      panel.innerHTML = `
+        <div class="detail-head">
+          <span class="detail-date">${y}년 ${m}월 ${d}일 (${dowNames[dt.getDay()]}) · ${lunar.fullLabel}</span>
+          ${eff ? `<span class="${badgeColorClass}">${eff.text}</span>` : ""}
+        </div>
+
+        <div class="pillars-row">
+          <div class="pillar-box">
+            <div class="pillar-hanja">${renderColoredGanzhi(yearInfo.ganzhi)}</div>
+          </div>
+          <div class="pillar-box">
+            <div class="pillar-hanja">${renderColoredGanzhi(monthGz)}</div>
+          </div>
+          <div class="pillar-box">
+            <div class="pillar-hanja">${renderColoredGanzhi(dayGz)}</div>
+          </div>
+        </div>
+
+        <div class="detail-meta">
+          <div><strong>${m}월 절기(KST):</strong> ${monthTerms.length ? monthTerms.join(" / ") : "해당 월 절기 없음"}</div>
+        </div>
+      `;
+    }
+
+    const editBackdrop = document.getElementById("editBackdrop");
+    const editTargetDateEl = document.getElementById("editTargetDate");
+    const editTextInput = document.getElementById("editTextInput");
+    const colorButtons = [...document.querySelectorAll(".color-choice-btn")];
+    let editingYMD = null;
+    let editingColor = "red";
+
+    function syncColorChoiceUI() {
+      colorButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.color === editingColor);
+      });
+    }
+
+    function openEditModal(y, m, d, currentColor, currentText) {
+      editingYMD = fmtYMD(y, m, d);
+      editingColor = currentColor || "red";
+      editTargetDateEl.textContent = `${y}년 ${m}월 ${d}일`;
+      editTextInput.value = currentText || "";
+      syncColorChoiceUI();
+      editBackdrop.classList.add("open");
+      setTimeout(() => editTextInput.focus(), 30);
+    }
+
+    function closeEditModal() {
+      editBackdrop.classList.remove("open");
+      editingYMD = null;
+    }
+
+    colorButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        editingColor = btn.dataset.color;
+        syncColorChoiceUI();
+      });
+    });
+
+    document.getElementById("editSaveBtn").addEventListener("click", () => {
+      if (!editingYMD) return;
+      const trimmedText = editTextInput.value.trim();
+      if (!trimmedText && editingColor === "red") {
+        delete customDays[editingYMD];
+      } else {
+        customDays[editingYMD] = {
+          color: editingColor,
+          text: trimmedText
+        };
+      }
+      saveCustomDays();
+      closeEditModal();
+      renderCalendar();
+    });
+
+    document.getElementById("editClearBtn").addEventListener("click", () => {
+      if (!editingYMD) return;
+      delete customDays[editingYMD];
+      saveCustomDays();
+      closeEditModal();
+      renderCalendar();
+    });
+
+    document.getElementById("editCloseBtn").addEventListener("click", closeEditModal);
+    editBackdrop.addEventListener("click", (e) => {
+      if (e.target === editBackdrop) closeEditModal();
+    });
+
+    const jumpBackdrop = document.getElementById("jumpBackdrop");
+    const jumpYearInput = document.getElementById("jumpYearInput");
+    const monthPickGrid = document.getElementById("monthPickGrid");
+
+    function renderMonthPickButtons() {
+      monthPickGrid.innerHTML = "";
+      for (let m = 1; m <= 12; m++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isCurrent = (pickerYear === viewYear && m === viewMonth);
+        btn.className = "month-pick-btn" + (isCurrent ? " active" : "");
+        btn.innerHTML = `${m}월<span class="m-sub">${ENG_MONTHS[m - 1].slice(0, 3)}</span>`;
+        btn.addEventListener("click", () => {
+          const parsedY = parseInt(jumpYearInput.value, 10);
+          const targetY = Number.isFinite(parsedY) ? Math.min(2100, Math.max(1900, parsedY)) : pickerYear;
+          viewYear = targetY;
+          viewMonth = m;
+          closeJumpModal();
+          renderCalendar();
+        });
+        monthPickGrid.appendChild(btn);
+      }
+    }
+
+    function openJumpModal() {
+      pickerYear = viewYear;
+      jumpYearInput.value = pickerYear;
+      renderMonthPickButtons();
+      jumpBackdrop.classList.add("open");
+    }
+
+    function closeJumpModal() {
+      jumpBackdrop.classList.remove("open");
+    }
+
+    function adjustPickerYear(delta) {
+      const cur = parseInt(jumpYearInput.value, 10) || pickerYear;
+      pickerYear = Math.min(2100, Math.max(1900, cur + delta));
+      jumpYearInput.value = pickerYear;
+      renderMonthPickButtons();
+    }
+
+    jumpYearInput.addEventListener("input", () => {
+      const val = parseInt(jumpYearInput.value, 10);
+      if (Number.isFinite(val)) {
+        pickerYear = Math.min(2100, Math.max(1900, val));
+        renderMonthPickButtons();
+      }
+    });
+
+    document.getElementById("jumpTrigger").addEventListener("click", openJumpModal);
+    document.getElementById("jumpCloseBtn").addEventListener("click", closeJumpModal);
+    jumpBackdrop.addEventListener("click", (e) => {
+      if (e.target === jumpBackdrop) closeJumpModal();
+    });
+    document.getElementById("yearPrev10").addEventListener("click", () => adjustPickerYear(-10));
+    document.getElementById("yearPrev1").addEventListener("click", () => adjustPickerYear(-1));
+    document.getElementById("yearNext1").addEventListener("click", () => adjustPickerYear(1));
+    document.getElementById("yearNext10").addEventListener("click", () => adjustPickerYear(10));
+
+    function moveMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth < 1) { viewMonth = 12; viewYear -= 1; }
+      else if (viewMonth > 12) { viewMonth = 1; viewYear += 1; }
+      renderCalendar();
+    }
+
+    document.getElementById("prevMiniCal").addEventListener("click", () => moveMonth(-1));
+    document.getElementById("nextMiniCal").addEventListener("click", () => moveMonth(1));
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      const t = new Date();
+      viewYear = t.getFullYear();
+      viewMonth = t.getMonth() + 1;
+      selectedYMD = fmtYMD(viewYear, viewMonth, t.getDate());
+      renderCalendar();
+    });
+
+    renderCalendar();
+  </script>
+  <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+  </script>
+</body>
+</html>
