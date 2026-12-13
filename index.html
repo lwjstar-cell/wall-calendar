@@ -34,6 +34,8 @@
     }
 
     html, body {
+      height: 100%;
+      overflow: hidden;
       overscroll-behavior: none;
     }
 
@@ -42,7 +44,9 @@
       background: var(--bg);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-      min-height: 100dvh;
+      position: fixed;
+      inset: 0;
+      width: 100%;
       display: flex;
       justify-content: center;
     }
@@ -51,10 +55,15 @@
       --lift-up: 24px; /* 달력 전체를 위로 올리는 높이 (값을 키우면 더 올라감) */
       width: 100%;
       max-width: 560px;
-      min-height: 100dvh;
+      height: 100%;
       display: flex;
       flex-direction: column;
-      padding-bottom: var(--lift-up);
+    }
+
+    /* 달력 아래 간격: 화면이 모자라면 먼저 줄어들어 스크롤이 생기지 않게 함 */
+    .lift-spacer {
+      flex: 0 1 var(--lift-up);
+      min-height: 0;
     }
 
     /* 벽걸이 달력 상단 바인드(초록 봉)와 못
@@ -89,6 +98,7 @@
 
     /* 종이(달력 본체) */
     .sheet {
+      flex-shrink: 0;
       background: var(--paper);
       display: flex;
       flex-direction: column;
@@ -754,7 +764,7 @@
 
     .detail-head {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
@@ -762,16 +772,22 @@
     }
 
     .detail-date {
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 900;
       letter-spacing: -0.4px;
       color: var(--ink);
+      white-space: nowrap;
+      flex: 0 0 auto;
     }
 
     .detail-holiday {
-      font-size: 15px;
+      font-size: 13px;
       font-weight: 900;
       color: var(--sun);
+      white-space: nowrap;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .detail-holiday.sat-tone {
@@ -879,6 +895,7 @@
 
     <section class="detail-panel" id="detailPanel"></section>
     </div>
+    <div class="lift-spacer"></div>
   </div>
 
   <!-- 연도·월 점프 모달 -->
@@ -1856,15 +1873,13 @@
       renderCalendar();
     });
 
-    /* 제스처 월 이동
+    /* 제스처 월 이동 (화면 자체는 스크롤하지 않음)
        다음달: 오른쪽→왼쪽 / 아래→위로 쓸어넘김
        이전달: 왼쪽→오른쪽 / 위→아래로 쓸어넘김 */
     (function setupSwipeNav() {
       const MIN_DIST = 50;   // 최소 이동 거리(px)
       const MAX_TIME = 800;  // 이 시간(ms) 안에 끝난 동작만 스와이프로 인정
-      const de = document.documentElement;
       let sx = 0, sy = 0, st = 0, tracking = false;
-      let startAtTop = true, startAtBottom = true, pageScrollable = false;
 
       const modalOpen = () =>
         editBackdrop.classList.contains("open") || jumpBackdrop.classList.contains("open");
@@ -1874,22 +1889,12 @@
         const t = e.touches[0];
         sx = t.clientX; sy = t.clientY; st = Date.now();
         tracking = true;
-        // 화면이 세로로 스크롤되는 경우, 맨 위/맨 아래에서 시작한 세로 스와이프만 월 이동으로 처리
-        pageScrollable = de.scrollHeight > window.innerHeight + 2;
-        startAtTop = window.scrollY <= 0;
-        startAtBottom = window.innerHeight + window.scrollY >= de.scrollHeight - 2;
       }, { passive: true });
 
+      // 손가락이 움직이는 동안 화면이 끌려가거나 스크롤되지 않도록 기본 동작을 막음
       document.addEventListener("touchmove", (e) => {
         if (!tracking || !e.cancelable) return;
-        const t = e.touches[0];
-        const dx = t.clientX - sx, dy = t.clientY - sy;
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          e.preventDefault();
-        } else if (!pageScrollable || (dy < 0 && startAtBottom) || (dy > 0 && startAtTop)) {
-          e.preventDefault(); // 화면이 끌려가는 것 방지
-        }
+        e.preventDefault();
       }, { passive: false });
 
       document.addEventListener("touchend", (e) => {
@@ -1904,8 +1909,7 @@
         if (ax >= MIN_DIST && ax > ay * 1.5) {
           dir = dx < 0 ? 1 : -1;
         } else if (ay >= MIN_DIST && ay > ax * 1.5) {
-          if (dy < 0 && (!pageScrollable || startAtBottom)) dir = 1;
-          else if (dy > 0 && (!pageScrollable || startAtTop)) dir = -1;
+          dir = dy < 0 ? 1 : -1;
         }
         if (!dir) return;
 
