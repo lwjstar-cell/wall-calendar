@@ -48,11 +48,13 @@
     }
 
     .app {
+      --lift-up: 24px; /* 달력 전체를 위로 올리는 높이 (값을 키우면 더 올라감) */
       width: 100%;
       max-width: 560px;
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
+      padding-bottom: var(--lift-up);
     }
 
     /* 벽걸이 달력 상단 바인드(초록 봉)와 못
