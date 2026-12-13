@@ -51,6 +51,42 @@
       width: 100%;
       max-width: 560px;
       min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 벽걸이 달력 상단 바인드(초록 봉)와 못
+       남는 세로 공간은 이 위쪽의 여백(벽면)이 됨 */
+    .hanger {
+      margin-top: auto;
+      padding-top: 6px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hanger-nail {
+      position: relative;
+      z-index: 1;
+      width: 9px;
+      height: 7px;
+      margin-bottom: -2px;
+      border-radius: 50% 50% 35% 35%;
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #c4c4c4 45%, #7a7a7a 100%);
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+    }
+
+    .hanger-rod {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px 3px 1px 1px;
+      background: linear-gradient(to bottom, #86c58b 0%, #4f9d58 45%, #2e7a3c 100%);
+      box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.3);
+    }
+
+    /* 종이(달력 본체) */
+    .sheet {
       background: var(--paper);
       display: flex;
       flex-direction: column;
@@ -448,6 +484,96 @@
     .cell.last-row {
       border-bottom: none;
     }
+    /* 6주월: 마지막 주를 5주차 같은 요일 칸에 대각선으로 합쳐 표기
+       왼쪽 위 삼각형 = 5주차 날짜, 오른쪽 아래 삼각형 = 6주차 날짜 */
+    .cell.split {
+      padding: 0;
+    }
+    .half {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    .half-a { clip-path: polygon(0 0, 100% 0, 0 100%); }
+    .half-b { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+    .half.selected { background: rgba(17, 17, 17, 0.12); }
+    .half.pressing {
+      background: rgba(17, 17, 17, 0.22);
+      transition: background 3s linear;
+    }
+    .half-inner {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+    .half-a .half-inner {
+      left: 3px;
+      top: 2px;
+      align-items: flex-start;
+    }
+    .half-b .half-inner {
+      right: 3px;
+      bottom: 2px;
+      align-items: flex-end;
+    }
+    .half-date {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .half .day-num {
+      position: relative;
+      z-index: 1;
+      font-size: 22px;
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+    .half-date .taegeuk-bg {
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 30px;
+      height: 30px;
+    }
+    .half-label {
+      font-size: 6.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      max-width: 30px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .half-lunar {
+      font-size: 7px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.3px;
+      color: #222222;
+      white-space: nowrap;
+    }
+    .half .ganzhi-cell {
+      font-size: 7.5px;
+      line-height: 1.15;
+    }
+    .half .wu-metal {
+      -webkit-text-stroke: 0.6px #111111;
+      text-shadow:
+        -0.4px -0.4px 0 #111111,
+         0.4px -0.4px 0 #111111,
+        -0.4px  0.4px 0 #111111,
+         0.4px  0.4px 0 #111111;
+    }
+    .split-line {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
 
     .cell.selected {
       box-shadow: inset 0 0 0 2.5px var(--sel-ring);
@@ -654,18 +780,26 @@
       color: var(--ink);
     }
 
+    /* 중간줄: 정중앙 기준 좌측에 간지 3칸, 우측에 절기 두 줄 */
+    .detail-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 8px;
+      align-items: stretch;
+    }
+
     .pillars-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 7px;
-      margin-bottom: 8px;
+      gap: 4px;
     }
 
     .pillar-box {
       background: #fff;
       border: 1.5px solid #d1d5db;
       border-radius: 8px;
-      padding: 9px 4px;
+      padding: 7px 3px;
+      min-width: 0;
       text-align: center;
       display: flex;
       align-items: center;
@@ -674,9 +808,9 @@
 
     .pillar-hanja {
       font-family: "Noto Serif KR", "Batang", "AppleMyungjo", serif;
-      font-size: 24px;
+      font-size: 19px;
       font-weight: 900;
-      letter-spacing: 3px;
+      letter-spacing: 1px;
       line-height: 1.1;
     }
 
@@ -688,18 +822,30 @@
       -webkit-text-stroke: 1.15px #111111;
     }
 
-    .detail-meta {
-      font-size: 11.5px;
-      line-height: 1.45;
-      background: #fff;
-      border: 1px solid #d1d5db;
-      border-radius: 7px;
-      padding: 6px 9px;
+    .terms-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .term-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 2px;
     }
   </style>
 </head>
 <body>
   <div class="app">
+    <div class="hanger" aria-hidden="true">
+      <span class="hanger-nail"></span>
+      <span class="hanger-rod"></span>
+    </div>
+    <div class="sheet">
     <header class="wall-header">
       <div class="mini-cal" id="prevMiniCal" title="이전 달로 이동"></div>
 
@@ -730,6 +876,7 @@
     <main class="calendar-frame" id="calendarGrid"></main>
 
     <section class="detail-panel" id="detailPanel"></section>
+    </div>
   </div>
 
   <!-- 연도·월 점프 모달 -->
@@ -1316,7 +1463,10 @@
         const grid = document.getElementById("calendarGrid");
         grid.innerHTML = "";
 
-        for (let i = 0; i < totalCells; i++) {
+        // 6주월(42칸)이면 마지막 주를 5주차 같은 요일 칸에 대각선으로 합쳐 항상 5행으로 표시
+        const mergeLast = totalCells === 42;
+
+        function dayInfo(i) {
           let y = viewYear;
           let m = viewMonth;
           let d;
@@ -1345,12 +1495,6 @@
           const dayGz = getDayGanzhi(y, m, d);
           const isToday = ymd === todayYMD;
 
-          const cell = document.createElement("div");
-          cell.className = "cell";
-          if (i >= totalCells - 7) cell.classList.add("last-row");
-          if (isOtherMonth) cell.classList.add("other-month");
-          if (ymd === selectedYMD) cell.classList.add("selected");
-
           let activeColor = "black";
           if (custom && custom.color) {
             activeColor = custom.color;
@@ -1375,7 +1519,8 @@
             }
           }
 
-          let midHtml = `<div class="cell-mid"></div>`;
+          let labelClass = "";
+          let labelText = "";
           if (eff) {
             let labelColorClass = "label-observance";
             if (eff.isCustomText) {
@@ -1386,31 +1531,26 @@
             } else if (eff.isHoliday) {
               labelColorClass = "label-holiday";
             }
-            midHtml = `<div class="cell-mid ${labelColorClass}">${eff.text}</div>`;
+            labelClass = labelColorClass;
+            labelText = eff.text;
           } else if (term) {
-            midHtml = `<div class="cell-mid label-term">${term.name}</div>`;
+            labelClass = "label-term";
+            labelText = term.name;
           }
 
-          const taegeukHtml = isToday && !isOtherMonth ? renderTaegeukBg(tone) : "";
+          return { y, m, d, ymd, isOtherMonth, eff, lunar, dayGz, isToday,
+                   activeColor, dayNumClass, tone, labelClass, labelText };
+        }
 
-          cell.innerHTML = `
-            ${taegeukHtml}
-            <div class="cell-date-wrap">
-              <span class="${dayNumClass}">${d}</span>
-            </div>
-            ${midHtml}
-            <div class="cell-footer">
-              <span class="lunar-same-size${lunar.shortLabel.length > 5 ? " lunar-long" : ""}">${lunar.shortLabel}</span>
-              <span class="ganzhi-cell">${renderColoredGanzhi(dayGz)}</span>
-            </div>
-            <div class="longpress-bar"></div>
-          `;
+        // 날짜 칸(또는 대각선 반쪽)에 탭 선택 / 3초 길게 누르기 편집 동작 연결
+        function attachCellHandlers(el, info) {
+          const { y, m, d, ymd, isOtherMonth, activeColor, eff } = info;
 
           const startPress = () => {
             cancelLongPress();
             longPressTriggered = false;
-            pressingCellEl = cell;
-            cell.classList.add("pressing");
+            pressingCellEl = el;
+            el.classList.add("pressing");
             longPressTimer = setTimeout(() => {
               longPressTriggered = true;
               cancelLongPress();
@@ -1424,16 +1564,16 @@
             }, 3000);
           };
 
-          cell.addEventListener("pointerdown", (e) => {
+          el.addEventListener("pointerdown", (e) => {
             if (e.button !== undefined && e.button !== 0) return;
             startPress();
           });
-          cell.addEventListener("pointerup", cancelLongPress);
-          cell.addEventListener("pointerleave", cancelLongPress);
-          cell.addEventListener("pointercancel", cancelLongPress);
-          cell.addEventListener("contextmenu", (e) => e.preventDefault());
+          el.addEventListener("pointerup", cancelLongPress);
+          el.addEventListener("pointerleave", cancelLongPress);
+          el.addEventListener("pointercancel", cancelLongPress);
+          el.addEventListener("contextmenu", (e) => e.preventDefault());
 
-          cell.addEventListener("click", () => {
+          el.addEventListener("click", () => {
             if (longPressTriggered) {
               longPressTriggered = false;
               return;
@@ -1445,7 +1585,72 @@
             }
             renderCalendar();
           });
+        }
 
+        // 대각선 반쪽 칸 내용 (날짜 / 공휴일·절기 / 음력 / 간지)
+        function halfHtml(info, pos) {
+          const label = info.labelText
+            ? `<div class="half-label ${info.labelClass}">${info.labelText}</div>`
+            : "";
+          const taegeuk = info.isToday ? renderTaegeukBg(info.tone) : "";
+          return `
+            <div class="half half-${pos}${info.ymd === selectedYMD ? " selected" : ""}">
+              <div class="half-inner">
+                <div class="half-date">${taegeuk}<span class="${info.dayNumClass}">${info.d}</span></div>
+                ${label}
+                <div class="half-lunar">${info.lunar.shortLabel}</div>
+                <div class="ganzhi-cell">${renderColoredGanzhi(info.dayGz)}</div>
+              </div>
+            </div>
+          `;
+        }
+
+        for (let i = 0; i < 35; i++) {
+          const info = dayInfo(i);
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if (i >= 28) cell.classList.add("last-row");
+
+          // 6주월의 5주차 칸: 같은 요일의 6주차 날짜가 이 달에 속하면 대각선으로 분할
+          const subIdx = i + 7;
+          if (mergeLast && i >= 28 && subIdx < startDow + daysInMonth) {
+            const sub = dayInfo(subIdx);
+            cell.classList.add("split");
+            cell.innerHTML = `
+              ${halfHtml(info, "a")}
+              ${halfHtml(sub, "b")}
+              <svg class="split-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="100" y1="0" x2="0" y2="100" stroke="#9a9a9a" stroke-width="1" vector-effect="non-scaling-stroke" />
+              </svg>
+            `;
+            attachCellHandlers(cell.querySelector(".half-a"), info);
+            attachCellHandlers(cell.querySelector(".half-b"), sub);
+            grid.appendChild(cell);
+            continue;
+          }
+
+          if (info.isOtherMonth) cell.classList.add("other-month");
+          if (info.ymd === selectedYMD) cell.classList.add("selected");
+
+          const midHtml = info.labelText
+            ? `<div class="cell-mid ${info.labelClass}">${info.labelText}</div>`
+            : `<div class="cell-mid"></div>`;
+          const taegeukHtml = info.isToday && !info.isOtherMonth ? renderTaegeukBg(info.tone) : "";
+
+          cell.innerHTML = `
+            ${taegeukHtml}
+            <div class="cell-date-wrap">
+              <span class="${info.dayNumClass}">${info.d}</span>
+            </div>
+            ${midHtml}
+            <div class="cell-footer">
+              <span class="lunar-same-size${info.lunar.shortLabel.length > 5 ? " lunar-long" : ""}">${info.lunar.shortLabel}</span>
+              <span class="ganzhi-cell">${renderColoredGanzhi(info.dayGz)}</span>
+            </div>
+            <div class="longpress-bar"></div>
+          `;
+
+          attachCellHandlers(cell, info);
           grid.appendChild(cell);
         }
 
@@ -1470,7 +1675,7 @@
       const monthTerms = getYearTermsKST(y)
         .filter((t) => t.kstM === m)
         .sort((a, b) => a.kstD - b.kstD)
-        .map((t) => `${t.name} ${pad2(t.kstD)}일 ${pad2(t.kstH)}:${pad2(t.kstMin)}`);
+        .map((t) => `<div class="term-row"><span>${t.name}</span><span>${pad2(t.kstD)}일</span><span>${pad2(t.kstH)}:${pad2(t.kstMin)}</span></div>`);
 
       let badgeColorClass = "detail-holiday";
       if (eff?.isCustomText) {
@@ -1489,20 +1694,21 @@
           ${eff ? `<span class="${badgeColorClass}">${eff.text}</span>` : ""}
         </div>
 
-        <div class="pillars-row">
-          <div class="pillar-box">
-            <div class="pillar-hanja">${renderColoredGanzhi(yearInfo.ganzhi)}</div>
+        <div class="detail-body">
+          <div class="pillars-row">
+            <div class="pillar-box">
+              <div class="pillar-hanja">${renderColoredGanzhi(yearInfo.ganzhi)}</div>
+            </div>
+            <div class="pillar-box">
+              <div class="pillar-hanja">${renderColoredGanzhi(monthGz)}</div>
+            </div>
+            <div class="pillar-box">
+              <div class="pillar-hanja">${renderColoredGanzhi(dayGz)}</div>
+            </div>
           </div>
-          <div class="pillar-box">
-            <div class="pillar-hanja">${renderColoredGanzhi(monthGz)}</div>
+          <div class="terms-box">
+            ${monthTerms.length ? monthTerms.join("") : "<div>해당 월 절기 없음</div>"}
           </div>
-          <div class="pillar-box">
-            <div class="pillar-hanja">${renderColoredGanzhi(dayGz)}</div>
-          </div>
-        </div>
-
-        <div class="detail-meta">
-          <div><strong>${m}월 절기(KST):</strong> ${monthTerms.length ? monthTerms.join(" / ") : "해당 월 절기 없음"}</div>
         </div>
       `;
     }
