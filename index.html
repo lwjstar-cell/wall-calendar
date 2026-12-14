@@ -505,6 +505,7 @@
       position: absolute;
       inset: 0;
       z-index: 1;
+      pointer-events: none;
     }
     .half-a { clip-path: polygon(0 0, 100% 0, 0 100%); }
     .half-b { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
@@ -1561,15 +1562,17 @@
                    activeColor, dayNumClass, tone, labelClass, labelText };
         }
 
-        // 날짜 칸(또는 대각선 반쪽)에 탭 선택 / 3초 길게 누르기 편집 동작 연결
-        function attachCellHandlers(el, info) {
-          const { y, m, d, ymd, isOtherMonth, activeColor, eff } = info;
-
-          const startPress = () => {
+        // 날짜 칸에 탭 선택 / 3초 길게 누르기 편집 동작 연결
+        // pick(e)가 "어느 날짜(info)를 어느 요소(visualEl)에 표시할지"를 돌려줌
+        // (대각선 분할 칸은 누른 좌표로 위쪽 왼쪽/아래쪽 오른쪽 판별)
+        function attachCellHandlers(el, pick) {
+          const startPress = (e) => {
+            const { info, visualEl } = pick(e);
+            const { y, m, d, ymd, isOtherMonth, activeColor, eff } = info;
             cancelLongPress();
             longPressTriggered = false;
-            pressingCellEl = el;
-            el.classList.add("pressing");
+            pressingCellEl = visualEl;
+            visualEl.classList.add("pressing");
             longPressTimer = setTimeout(() => {
               longPressTriggered = true;
               cancelLongPress();
@@ -1585,22 +1588,23 @@
 
           el.addEventListener("pointerdown", (e) => {
             if (e.button !== undefined && e.button !== 0) return;
-            startPress();
+            startPress(e);
           });
           el.addEventListener("pointerup", cancelLongPress);
           el.addEventListener("pointerleave", cancelLongPress);
           el.addEventListener("pointercancel", cancelLongPress);
           el.addEventListener("contextmenu", (e) => e.preventDefault());
 
-          el.addEventListener("click", () => {
+          el.addEventListener("click", (e) => {
             if (longPressTriggered) {
               longPressTriggered = false;
               return;
             }
-            selectedYMD = ymd;
-            if (isOtherMonth) {
-              viewYear = y;
-              viewMonth = m;
+            const { info } = pick(e);
+            selectedYMD = info.ymd;
+            if (info.isOtherMonth) {
+              viewYear = info.y;
+              viewMonth = info.m;
             }
             renderCalendar();
           });
@@ -1642,8 +1646,15 @@
                 <line x1="100" y1="0" x2="0" y2="100" stroke="#9a9a9a" stroke-width="1" vector-effect="non-scaling-stroke" />
               </svg>
             `;
-            attachCellHandlers(cell.querySelector(".half-a"), info);
-            attachCellHandlers(cell.querySelector(".half-b"), sub);
+            attachCellHandlers(cell, (e) => {
+              // "/" 대각선(오른쪽 위 → 왼쪽 아래) 기준: x + y < 1 이면 왼쪽 위(5주차), 아니면 오른쪽 아래(6주차)
+              const r = cell.getBoundingClientRect();
+              const inUpperLeft =
+                (e.clientX - r.left) / r.width + (e.clientY - r.top) / r.height < 1;
+              return inUpperLeft
+                ? { info, visualEl: cell.querySelector(".half-a") }
+                : { info: sub, visualEl: cell.querySelector(".half-b") };
+            });
             grid.appendChild(cell);
             continue;
           }
@@ -1669,7 +1680,7 @@
             <div class="longpress-bar"></div>
           `;
 
-          attachCellHandlers(cell, info);
+          attachCellHandlers(cell, () => ({ info, visualEl: cell }));
           grid.appendChild(cell);
         }
 
