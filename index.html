@@ -96,6 +96,57 @@
       box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.3);
     }
 
+    /* 종이 넘김 애니메이션 (위/아래 쓸어넘김) */
+    .flip-stage {
+      position: fixed;
+      z-index: 40;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .flip-stage > * {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    .flip-page {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      box-shadow: none;
+    }
+    .flip-front { will-change: clip-path; }
+    .flip-flap-wrap {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.38));
+    }
+    .flip-flap {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      transform-origin: 0 0;
+      background: #f2eee4;
+      will-change: transform, clip-path;
+    }
+    .flip-ghost {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.1;
+      filter: grayscale(1);
+    }
+    .flip-strip {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+    }
+
     /* 종이(달력 본체) */
     .sheet {
       flex-shrink: 0;
@@ -1886,26 +1937,265 @@
 
     /* 제스처 월 이동 (화면 자체는 스크롤하지 않음)
        다음달: 오른쪽→왼쪽 / 아래→위로 쓸어넘김
-       이전달: 왼쪽→오른쪽 / 위→아래로 쓸어넘김 */
+       이전달: 왼쪽→오른쪽 / 위→아래로 쓸어넘김
+       위·아래 쓸어넘김은 실제 종이 달력을 넘기는 애니메이션(손가락의 좌우 위치에 따라 접히는 모양이 달라짐),
+       좌·우 쓸어넘김은 애니메이션 없이 바로 이동 */
     (function setupSwipeNav() {
-      const MIN_DIST = 50;   // 최소 이동 거리(px)
-      const MAX_TIME = 800;  // 이 시간(ms) 안에 끝난 동작만 스와이프로 인정
-      let sx = 0, sy = 0, st = 0, tracking = false;
+      const MIN_DIST = 50;      // 좌우 스와이프 최소 이동 거리(px)
+      const MAX_TIME = 800;     // 좌우 스와이프: 이 시간(ms) 안에 끝난 동작만 인정
+      const START_SLOPE = 8;    // 이 거리(px) 이상 움직이면 가로/세로 판정
+      const SPAN_GAIN = 1.6;    // 손가락 이동 대비 종이가 넘어가는 속도 배율
+      const DONE_RATIO = 0.2;   // 이 비율 이상 넘기고 손을 떼면 끝까지 넘김
+      const FLICK_V = 0.35;     // 이 속도(px/ms) 이상으로 튕기면 끝까지 넘김
+      const MAX_ANGLE = 26 * Math.PI / 180; // 손가락이 좌/우 끝일 때 접힘선의 최대 기울기
+      const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      const sheetEl = () => document.querySelector(".app .sheet");
       const modalOpen = () =>
         editBackdrop.classList.contains("open") || jumpBackdrop.classList.contains("open");
 
+      let sx = 0, sy = 0, st = 0;
+      let tracking = false, mode = null, dirV = 0, busy = false;
+      let samples = [];
+      let flip = null;
+
+      /* ---------- 종이 넘김 장면 만들기 ---------- */
+      function prepClone(el) {
+        el.removeAttribute("id");
+        el.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+        el.classList.add("flip-page");
+        return el;
+      }
+
+      // 이웃 달의 종이 모습을 복제 (화면 상태는 그대로 되돌림)
+      function snapshot(delta) {
+        const y0 = viewYear, m0 = viewMonth;
+        moveMonth(delta);
+        const c = prepClone(sheetEl().cloneNode(true));
+        viewYear = y0;
+        viewMonth = m0;
+        renderCalendar();
+        return c;
+      }
+
+      function beginFlip() {
+        const sheet = sheetEl();
+        const r = sheet.getBoundingClientRect();
+        const cur = prepClone(sheet.cloneNode(true));
+        const other = snapshot(dirV);              // 다음달(+1) 또는 이전달(-1)
+        const under = dirV > 0 ? other : cur;      // 아래에 깔려 드러나는 종이
+        const top = dirV > 0 ? cur : other;        // 넘겨지는 종이
+
+        const stage = document.createElement("div");
+        stage.className = "flip-stage";
+        stage.style.left = r.left + "px";
+        stage.style.top = r.top + "px";
+        stage.style.width = r.width + "px";
+        stage.style.height = r.height + "px";
+
+        const shade = document.createElement("div");   // 접힌 자리에 드러난 종이 위의 그림자
+        shade.className = "flip-strip";
+        const front = top;                             // 넘겨지는 종이 앞면(평평하게 남은 부분)
+        front.classList.add("flip-front");
+        const wrap = document.createElement("div");    // 접혀 올라온 뒷면
+        wrap.className = "flip-flap-wrap";
+        const flap = document.createElement("div");
+        flap.className = "flip-flap";
+        const ghost = top.cloneNode(true);             // 종이 뒷면에 비치는 앞면 인쇄
+        ghost.classList.remove("flip-front");
+        ghost.classList.add("flip-ghost");
+        const curl = document.createElement("div");    // 종이가 말린 듯한 음영
+        curl.className = "flip-strip";
+        flap.appendChild(ghost);
+        flap.appendChild(curl);
+        wrap.appendChild(flap);
+
+        stage.appendChild(under);
+        stage.appendChild(shade);
+        stage.appendChild(front);
+        stage.appendChild(wrap);
+        document.body.appendChild(stage);
+
+        flip = { stage, rect: r, W: r.width, H: r.height, dir: dirV, p: 0, alpha: 0,
+                 front, wrap, flap, shade, curl };
+        drawFlip(dirV > 0 ? 0 : 1, 0);
+      }
+
+      function abortStage() {
+        if (flip && flip.stage) flip.stage.remove();
+        flip = null;
+      }
+
+      /* ---------- 기하 계산 ---------- */
+      function clipPoly(poly, n, c, keepGE) {
+        const out = [];
+        const f = (q) => q[0] * n[0] + q[1] * n[1] - c;
+        for (let i = 0; i < poly.length; i++) {
+          const cu = poly[i], pr = poly[(i + poly.length - 1) % poly.length];
+          const fc = f(cu), fp = f(pr);
+          const cin = keepGE ? fc >= 0 : fc <= 0;
+          const pin = keepGE ? fp >= 0 : fp <= 0;
+          if (cin) {
+            if (!pin) { const t = fp / (fp - fc); out.push([pr[0] + t * (cu[0] - pr[0]), pr[1] + t * (cu[1] - pr[1])]); }
+            out.push(cu);
+          } else if (pin) {
+            const t = fp / (fp - fc);
+            out.push([pr[0] + t * (cu[0] - pr[0]), pr[1] + t * (cu[1] - pr[1])]);
+          }
+        }
+        return out;
+      }
+
+      function projRange(alpha, W, H) {
+        const n = [Math.sin(alpha), -Math.cos(alpha)];
+        const pr = [[0, 0], [W, 0], [W, H], [0, H]].map((q) => q[0] * n[0] + q[1] * n[1]);
+        return { n, cmin: Math.min(...pr), cmax: Math.max(...pr) };
+      }
+
+      const polyCss = (pts) =>
+        "polygon(" + pts.map((q) => q[0].toFixed(1) + "px " + q[1].toFixed(1) + "px").join(",") + ")";
+
+      // s: 0 = 종이가 평평하게 놓임, 1 = 종이가 완전히 넘어감
+      function drawFlip(s, alpha) {
+        const { W, H } = flip;
+        const { n, cmin, cmax } = projRange(alpha, W, H);
+        const c = cmin + s * (cmax - cmin);
+        const rect = [[0, 0], [W, 0], [W, H], [0, H]];
+        const flat = clipPoly(rect, n, c, true);   // 평평하게 남은 부분
+        const fold = clipPoly(rect, n, c, false);  // 접혀 올라가는 부분
+
+        // 평평하게 남은 앞면
+        if (s < 0.003) {
+          flip.front.style.clipPath = "none";
+          flip.front.style.visibility = "visible";
+        } else if (flat.length < 3 || s > 0.997) {
+          flip.front.style.visibility = "hidden";
+        } else {
+          flip.front.style.visibility = "visible";
+          flip.front.style.clipPath = polyCss(flat);
+        }
+
+        // 접힌 뒷면: 접힘선을 기준으로 반사
+        if (s < 0.003 || fold.length < 3) {
+          flip.wrap.style.visibility = "hidden";
+          flip.shade.style.visibility = "hidden";
+        } else {
+          flip.wrap.style.visibility = "visible";
+          flip.shade.style.visibility = "visible";
+          const Qx = n[0] * c, Qy = n[1] * c;
+          const c2 = Math.cos(2 * alpha), s2 = Math.sin(2 * alpha);
+          const e = Qx - (c2 * Qx + s2 * Qy);
+          const f = Qy - (s2 * Qx - c2 * Qy);
+          flip.flap.style.clipPath = polyCss(fold);
+          flip.flap.style.transform =
+            "matrix(" + [c2, s2, s2, -c2, e, f].map((v) => v.toFixed(5)).join(",") + ")";
+
+          // 접힘선을 따라 놓는 띠(그림자/말림 음영)
+          const D = Math.hypot(W, H) * 2;
+          const tf = "translate(" + Qx.toFixed(1) + "px," + Qy.toFixed(1) + "px) rotate(" +
+                     alpha.toFixed(5) + "rad) translate(" + (-D / 2).toFixed(1) + "px,0px)";
+          const k = Math.min(1, s * 8);
+          flip.shade.style.width = D + "px";
+          flip.shade.style.height = "64px";
+          flip.shade.style.transform = tf;
+          flip.shade.style.background =
+            "linear-gradient(to bottom, rgba(0,0,0," + (0.34 * k).toFixed(3) + "), rgba(0,0,0,0))";
+          flip.curl.style.width = D + "px";
+          flip.curl.style.height = "96px";
+          flip.curl.style.transform = tf;
+          flip.curl.style.background =
+            "linear-gradient(to bottom, rgba(0,0,0,0.30) 0px, rgba(0,0,0,0.04) 26px," +
+            " rgba(255,255,255,0.45) 46px, rgba(255,255,255,0) 96px)";
+        }
+      }
+
+      /* ---------- 손가락 → 종이 ---------- */
+      function updateFlip(t) {
+        const fx = t.clientX - flip.rect.left;
+        const tilt = clamp((fx - flip.W / 2) / (flip.W / 2), -1, 1);
+        // 손가락이 왼쪽이면 왼쪽부터, 오른쪽이면 오른쪽부터 들리도록 접힘선을 기울임
+        flip.alpha += (-tilt * MAX_ANGLE - flip.alpha) * 0.4;
+        const T = flip.dir > 0 ? sy - t.clientY : t.clientY - sy;
+        const rg = projRange(flip.alpha, flip.W, flip.H);
+        flip.p = clamp(Math.max(0, T) * SPAN_GAIN / (rg.cmax - rg.cmin), 0, 1);
+        drawFlip(flip.dir > 0 ? flip.p : 1 - flip.p, flip.alpha);
+      }
+
+      function finish(done) {
+        const dir = flip ? flip.dir : 0;
+        abortStage();
+        busy = false;
+        if (done && dir) moveMonth(dir);
+      }
+
+      function animateTo(target, done) {
+        busy = true;
+        const from = flip.p, a0 = flip.alpha;
+        if (Math.abs(target - from) < 0.001) { finish(done); return; }
+        const dur = done ? 170 + 230 * (1 - from) : 130 + 170 * from;
+        const t0 = performance.now();
+        const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+        const step = (now) => {
+          if (!flip) return;
+          const x = Math.min(1, (now - t0) / dur), e = ease(x);
+          flip.p = from + (target - from) * e;
+          flip.alpha = a0 * (1 - 0.5 * e);
+          drawFlip(flip.dir > 0 ? flip.p : 1 - flip.p, flip.alpha);
+          if (x < 1) requestAnimationFrame(step); else finish(done);
+        };
+        requestAnimationFrame(step);
+      }
+
+      function endFlip(forceCancel) {
+        // 손을 뗄 때의 속도(진행 방향 기준, px/ms)
+        let v = 0;
+        if (samples.length >= 2) {
+          const last = samples[samples.length - 1];
+          let first = samples[0];
+          for (const s of samples) { if (last.t - s.t <= 100) { first = s; break; } }
+          const dt = last.t - first.t;
+          if (dt > 0) {
+            const vy = (last.y - first.y) / dt;
+            v = flip.dir > 0 ? -vy : vy;
+          }
+        }
+        const complete = !forceCancel && (flip.p >= DONE_RATIO || (v >= FLICK_V && flip.p > 0.02));
+        animateTo(complete ? 1 : 0, complete);
+      }
+
+      /* ---------- 터치 이벤트 ---------- */
       document.addEventListener("touchstart", (e) => {
-        if (e.touches.length !== 1 || modalOpen()) { tracking = false; return; }
+        if (busy || e.touches.length !== 1 || modalOpen()) { tracking = false; return; }
         const t = e.touches[0];
         sx = t.clientX; sy = t.clientY; st = Date.now();
         tracking = true;
+        mode = null;
+        dirV = 0;
+        samples = [{ t: st, y: t.clientY }];
       }, { passive: true });
 
       // 손가락이 움직이는 동안 화면이 끌려가거나 스크롤되지 않도록 기본 동작을 막음
       document.addEventListener("touchmove", (e) => {
         if (!tracking || !e.cancelable) return;
         e.preventDefault();
+        const t = e.touches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        samples.push({ t: Date.now(), y: t.clientY });
+        if (samples.length > 8) samples.shift();
+
+        if (mode === null) {
+          if (Math.abs(dx) < START_SLOPE && Math.abs(dy) < START_SLOPE) return;
+          mode = Math.abs(dy) >= Math.abs(dx) ? "v" : "h";
+          if (mode === "v") {
+            dirV = dy < 0 ? 1 : -1;
+            cancelLongPress();                    // 날짜 길게 누르기 편집과 충돌 방지
+            if (!reduceMotion) {
+              try { beginFlip(); } catch (err) { console.error(err); abortStage(); }
+            }
+          }
+        }
+        if (mode === "v" && flip) updateFlip(t);
       }, { passive: false });
 
       document.addEventListener("touchend", (e) => {
@@ -1914,22 +2204,30 @@
         const t = e.changedTouches[0];
         const dx = t.clientX - sx, dy = t.clientY - sy;
         const ax = Math.abs(dx), ay = Math.abs(dy);
-        if (Date.now() - st > MAX_TIME) return;
 
-        let dir = 0;
-        if (ax >= MIN_DIST && ax > ay * 1.5) {
-          dir = dx < 0 ? 1 : -1;
-        } else if (ay >= MIN_DIST && ay > ax * 1.5) {
-          dir = dy < 0 ? 1 : -1;
+        if (mode === "v") {
+          cancelLongPress();
+          if (e.cancelable) e.preventDefault();   // 끝에 날짜 칸이 클릭되는 것 방지
+          if (flip) { endFlip(false); return; }
+          // 애니메이션을 쓰지 않는 경우: 거리·시간 조건을 만족하면 바로 이동
+          if (ay >= MIN_DIST && Date.now() - st <= MAX_TIME) moveMonth(dy < 0 ? 1 : -1);
+          return;
         }
-        if (!dir) return;
 
-        cancelLongPress();                    // 날짜 길게 누르기 편집과 충돌 방지
-        if (e.cancelable) e.preventDefault(); // 스와이프 끝에 날짜 칸이 클릭되는 것 방지
-        moveMonth(dir);
+        if (mode === "h") {
+          if (Date.now() - st > MAX_TIME) return;
+          if (ax >= MIN_DIST && ax > ay * 1.5) {
+            cancelLongPress();
+            if (e.cancelable) e.preventDefault();
+            moveMonth(dx < 0 ? 1 : -1);           // 좌우는 애니메이션 없이 바로 이동
+          }
+        }
       }, { passive: false });
 
-      document.addEventListener("touchcancel", () => { tracking = false; });
+      document.addEventListener("touchcancel", () => {
+        tracking = false;
+        if (flip && mode === "v") endFlip(true);
+      });
     })();
 
     renderCalendar();
