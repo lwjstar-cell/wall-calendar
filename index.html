@@ -86,6 +86,46 @@
       border-radius: 50% 50% 35% 35%;
       background: radial-gradient(circle at 35% 30%, #ffffff 0%, #c4c4c4 45%, #7a7a7a 100%);
       box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 못이 작아서 누르기 어려우므로 눈에 안 보이는 터치 영역을 넓게 잡음 */
+    .hanger-nail::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: -22px;
+      width: 52px;
+      height: 38px;
+      transform: translateX(-50%);
+    }
+
+    /* 종이 넘김 효과가 꺼진 상태: 못이 붉은 색으로 바뀜 */
+    .hanger-nail.off {
+      background: radial-gradient(circle at 35% 30%, #f3d9d6 0%, #c0524a 45%, #6b2a25 100%);
+    }
+
+    .mini-toast {
+      position: fixed;
+      left: 50%;
+      top: calc(env(safe-area-inset-top, 0px) + 10px);
+      transform: translate(-50%, -6px);
+      z-index: 60;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(26, 26, 26, 0.88);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .mini-toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
     }
 
     .hanger-rod {
@@ -108,14 +148,20 @@
       left: 0;
       top: 0;
     }
+    /* 각 종이는 독립된 층(isolation)으로 둠: 안쪽 요소의 z-index가 다른 종이 위로 새어 나와
+       두 달의 숫자가 겹쳐 보이는 문제를 막음. 층 순서: 아래 종이 → 그림자 → 앞면 → 접힌 뒷면 */
     .flip-page {
+      isolation: isolate;
       width: 100%;
       height: 100%;
       margin: 0;
       box-shadow: none;
     }
-    .flip-front { will-change: clip-path; }
+    .flip-under { z-index: 0; }
+    .flip-stage > .flip-strip { z-index: 1; }
+    .flip-front { z-index: 2; will-change: clip-path; }
     .flip-flap-wrap {
+      z-index: 3;
       width: 100%;
       height: 100%;
       filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.38));
@@ -911,9 +957,9 @@
 </head>
 <body>
   <div class="app">
-    <div class="hanger" aria-hidden="true">
-      <span class="hanger-nail"></span>
-      <span class="hanger-rod"></span>
+    <div class="hanger">
+      <span class="hanger-nail" id="flipNail" role="button" aria-label="종이 넘김 효과 켜기/끄기" title="종이 넘김 효과 켜기/끄기"></span>
+      <span class="hanger-rod" aria-hidden="true"></span>
     </div>
     <div class="sheet">
     <header class="wall-header">
@@ -1935,6 +1981,35 @@
       renderCalendar();
     });
 
+    /* 종이 넘김 효과 ON/OFF: 맨 위 초록 봉의 못을 누르면 켜고 끔 (기기 '동작 줄이기' 설정과 무관) */
+    const FLIP_PREF_KEY = "wallCalFlipAnim";
+    let flipAnimEnabled = true;
+    try { flipAnimEnabled = localStorage.getItem(FLIP_PREF_KEY) !== "off"; } catch (err) { /* 저장소를 못 쓰면 기본값(켜짐) */ }
+
+    (function setupFlipToggle() {
+      const nail = document.getElementById("flipNail");
+      const toast = document.createElement("div");
+      toast.className = "mini-toast";
+      document.body.appendChild(toast);
+      let toastTimer = null;
+
+      const paint = () => nail.classList.toggle("off", !flipAnimEnabled);
+      const showToast = (msg) => {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
+      };
+
+      nail.addEventListener("click", () => {
+        flipAnimEnabled = !flipAnimEnabled;
+        try { localStorage.setItem(FLIP_PREF_KEY, flipAnimEnabled ? "on" : "off"); } catch (err) { /* 무시 */ }
+        paint();
+        showToast(flipAnimEnabled ? "종이 넘김 효과 켜짐" : "종이 넘김 효과 꺼짐");
+      });
+      paint();
+    })();
+
     /* 제스처 월 이동 (화면 자체는 스크롤하지 않음)
        다음달: 오른쪽→왼쪽 / 아래→위로 쓸어넘김
        이전달: 왼쪽→오른쪽 / 위→아래로 쓸어넘김
@@ -1948,7 +2023,7 @@
       const DONE_RATIO = 0.2;   // 이 비율 이상 넘기고 손을 떼면 끝까지 넘김
       const FLICK_V = 0.35;     // 이 속도(px/ms) 이상으로 튕기면 끝까지 넘김
       const MAX_ANGLE = 26 * Math.PI / 180; // 손가락이 좌/우 끝일 때 접힘선의 최대 기울기
-      const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      // 종이 넘김 효과 사용 여부는 기기의 '동작 줄이기' 설정과 무관하게 flipAnimEnabled(못으로 켜고 끔)를 따름
 
       const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
       const sheetEl = () => document.querySelector(".app .sheet");
@@ -2011,6 +2086,7 @@
         flap.appendChild(curl);
         wrap.appendChild(flap);
 
+        under.classList.add("flip-under");
         stage.appendChild(under);
         stage.appendChild(shade);
         stage.appendChild(front);
@@ -2164,8 +2240,28 @@
         animateTo(complete ? 1 : 0, complete);
       }
 
-      /* ---------- 터치 이벤트 ---------- */
+      /* ---------- 터치 이벤트 ----------
+         월을 넘기려고 화면을 다시 그리면 손가락이 처음 닿은 날짜 칸이 사라지는데,
+         이 경우 document에 건 이벤트는 더 이상 오지 않으므로(터치는 처음 닿은 요소로만 전달됨)
+         움직임/끝 이벤트는 처음 닿은 요소에 직접 연결한다. */
+      let boundTarget = null;
+
+      function bindTarget(el) {
+        boundTarget = el;
+        el.addEventListener("touchmove", onMove, { passive: false });
+        el.addEventListener("touchend", onEnd, { passive: false });
+        el.addEventListener("touchcancel", onCancel);
+      }
+      function unbindTarget() {
+        if (!boundTarget) return;
+        boundTarget.removeEventListener("touchmove", onMove, { passive: false });
+        boundTarget.removeEventListener("touchend", onEnd, { passive: false });
+        boundTarget.removeEventListener("touchcancel", onCancel);
+        boundTarget = null;
+      }
+
       document.addEventListener("touchstart", (e) => {
+        unbindTarget();
         if (busy || e.touches.length !== 1 || modalOpen()) { tracking = false; return; }
         const t = e.touches[0];
         sx = t.clientX; sy = t.clientY; st = Date.now();
@@ -2173,13 +2269,15 @@
         mode = null;
         dirV = 0;
         samples = [{ t: st, y: t.clientY }];
+        bindTarget(e.target);
       }, { passive: true });
 
       // 손가락이 움직이는 동안 화면이 끌려가거나 스크롤되지 않도록 기본 동작을 막음
-      document.addEventListener("touchmove", (e) => {
-        if (!tracking || !e.cancelable) return;
-        e.preventDefault();
+      function onMove(e) {
+        if (!tracking) return;
+        if (e.cancelable) e.preventDefault();
         const t = e.touches[0];
+        if (!t) return;
         const dx = t.clientX - sx, dy = t.clientY - sy;
         samples.push({ t: Date.now(), y: t.clientY });
         if (samples.length > 8) samples.shift();
@@ -2190,15 +2288,16 @@
           if (mode === "v") {
             dirV = dy < 0 ? 1 : -1;
             cancelLongPress();                    // 날짜 길게 누르기 편집과 충돌 방지
-            if (!reduceMotion) {
+            if (flipAnimEnabled) {
               try { beginFlip(); } catch (err) { console.error(err); abortStage(); }
             }
           }
         }
         if (mode === "v" && flip) updateFlip(t);
-      }, { passive: false });
+      }
 
-      document.addEventListener("touchend", (e) => {
+      function onEnd(e) {
+        unbindTarget();
         if (!tracking) return;
         tracking = false;
         const t = e.changedTouches[0];
@@ -2222,12 +2321,13 @@
             moveMonth(dx < 0 ? 1 : -1);           // 좌우는 애니메이션 없이 바로 이동
           }
         }
-      }, { passive: false });
+      }
 
-      document.addEventListener("touchcancel", () => {
+      function onCancel() {
+        unbindTarget();
         tracking = false;
         if (flip && mode === "v") endFlip(true);
-      });
+      }
     })();
 
     renderCalendar();
